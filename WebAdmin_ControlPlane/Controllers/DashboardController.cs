@@ -2,7 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using WebAdmin_ControlPlane.Data;
-using WebAdmin_ControlPlane.Models;
+using WebAdmin_ControlPlane.Services;
 
 namespace WebAdmin_ControlPlane.Controllers
 {
@@ -10,72 +10,22 @@ namespace WebAdmin_ControlPlane.Controllers
     public class DashboardController : Controller
     {
         private readonly AppDbContext _context;
+        private readonly TelemetryCacheService _cache;
 
-        public DashboardController(AppDbContext context)
+        public DashboardController(AppDbContext context, TelemetryCacheService cache)
         {
             _context = context;
+            _cache = cache;
         }
 
         public async Task<IActionResult> Index()
         {
-            // Lấy trạng thái node và cập nhật offline nếu heartbeat quá hạn
-            var nodes = await GetNodesWithUpdatedStatusAsync();
+            // Lấy danh sách server đã cấu hình trong DB
+            var nodes = await _context.ServerNodes.ToListAsync();
 
-            // Thống kê
-            ViewBag.TotalPolicies = await _context.ResourcePolicies.CountAsync();
-            ViewBag.OnlineNodes = nodes.Count(n => n.Status == "Running");
-            ViewBag.TodayEvents = await _context.EventLogs
-                .Where(l => l.Timestamp.Date == DateTime.Today)
-                .CountAsync();
-
+            // Truyền Cache sang View để kiểm tra trạng thái
+            ViewBag.Cache = _cache;
             return View(nodes);
-        }
-
-        [HttpGet]
-        public async Task<IActionResult> GetNodeStatus()
-        {
-            var nodes = await GetNodesWithUpdatedStatusAsync();
-            return Json(nodes);
-        }
-
-        private async Task<List<NodeStatus>> GetNodesWithUpdatedStatusAsync()
-        {
-            var threshold = TimeSpan.FromSeconds(15); // ngưỡng coi là offline
-            var now = DateTime.Now;
-            var nodes = await _context.NodeStatuses.ToListAsync();
-
-            foreach (var node in nodes)
-            {
-                if (now - node.LastHeartbeat > threshold)
-                {
-                    node.Status = "Offline"; // cập nhật trong memory, không lưu DB ngay
-                }
-                else
-                {
-                    node.Status = "Running";
-                }
-            }
-
-            return nodes;
-        }
-
-        [HttpGet]
-        public async Task<IActionResult> GetDashboardStats()
-        {
-            // Cập nhật trạng thái offline cho node trước khi thống kê
-            var nodes = await GetNodesWithUpdatedStatusAsync(); // Dùng lại hàm đã có
-
-            var stats = new
-            {
-                onlineNodes = nodes.Count(n => n.Status == "Running"),
-                totalPolicies = await _context.ResourcePolicies.CountAsync(),
-                todayEvents = await _context.EventLogs
-                    .Where(l => l.Timestamp.Date == DateTime.Today)
-                    .CountAsync(),
-                offlineNodes = nodes.Count(n => n.Status != "Running")
-            };
-
-            return Json(stats);
         }
     }
 }
