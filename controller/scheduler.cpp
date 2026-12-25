@@ -14,6 +14,7 @@ using json = nlohmann::json;
 static const long DU_RAM_MB = 150;        // luon chua lai chut RAM
 static const double NGUONG_CPU = 85.0;    // CPU tren muc nay coi la qua tai
 static const int GIU_CHO_GIAY = 30;       // job moi giao chua kip hien trong so lieu, tinh nhu da chiem RAM
+static const int CHO_THU_LAI_GIAY = 10;   // bi Agent tu choi thi doi chung nay giay moi thu lai (tranh gui lien tuc moi 3 giay)
 static std::mutex mGiao;
 
 static std::string soNguyen(double v) {
@@ -86,10 +87,13 @@ bool giaoJob(const std::string& id) {
     std::lock_guard<std::mutex> lg(mGiao);   // chi mot luong giao job tai mot thoi diem, tranh giao trung
     JobCtl j;
     if (!layJob(id, j) || j.state != "PENDING") return false;
+    // Job vua bi Agent tu choi: doi mot luc roi thu lai (co the quan tri vien dang sua nguyen nhan, vi du tao user tren server)
+    if (j.giaoLuc > 0 && time(nullptr) - j.giaoLuc < CHO_THU_LAI_GIAY) return false;
 
     std::vector<ServerInfo> ds = layBanSao();
     std::vector<std::string> loaiTru = j.daThu;
     std::string lyDoCuoi;
+    std::string tuChoi;   // ly do THAT SU cua tung server da tu choi, vd "server-b: Unknown or forbidden user"
 
     for (size_t lan = 0; lan <= ds.size(); lan++) {
         KetQuaChon kq = chonServer(j.memoryMb, loaiTru);
@@ -169,14 +173,26 @@ bool giaoJob(const std::string& id) {
         // Agent da tra loi tu choi, nen chac chan chua chap nhan job.
         loaiTru.push_back(s.ten);
         lyDoCuoi = s.ten + ": " + chiTiet;
+        if (!tuChoi.empty()) tuChoi += "; ";
+        tuChoi += s.ten + ": " + chiTiet;
+        const std::string tenTuChoi = s.ten;
         suaJob(id, [&](JobCtl& x) {
             x.state = "PENDING";
             x.server.clear();
             x.agentJobId.clear();
             x.reason = lyDoCuoi;
+            // Chua co job nao thuc su chay tren node nay: khong tinh la mot lan thu va khong loai han node khoi cac
+            // lan giao sau (neu khong, sua xong nguyen nhan van khong bao gio gui lai node nay).
+            x.lanThu = soLan - 1;
+            auto it = std::find(x.daThu.begin(), x.daThu.end(), tenTuChoi);
+            if (it != x.daThu.end()) x.daThu.erase(it);
         });
     }
 
-    suaJob(id, [&](JobCtl& x) { x.reason = "cho: " + lyDoCuoi; });
+    // Dat ly do Agent tu choi len DAU de khong bi cat khi hien thi, roi moi den ly do chon server.
+    std::string lyDoHienThi = "cho: ";
+    if (!tuChoi.empty()) lyDoHienThi += "Agent tu choi [" + tuChoi + "] | ";
+    lyDoHienThi += lyDoCuoi;
+    suaJob(id, [&](JobCtl& x) { x.reason = lyDoHienThi; });
     return false;
 }

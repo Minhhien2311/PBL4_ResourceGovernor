@@ -293,7 +293,7 @@
                                 <button type="button"
                                         class="btn btn-xs btn-outline-primary btn-view-node-procs"
                                         data-node-id="@node.NodeId"
-                                        title="Xem BXH tiến trình của server này">
+                                        title="Xem tiến trình của server này">
                                     <i class="bi bi-bar-chart-steps"></i> Tiến trình
                                 </button>
                             }
@@ -356,13 +356,13 @@
     }
 </div>
 
-<!-- 3. BXH TIẾN TRÌNH CHIẾM NHIỀU TÀI NGUYÊN (ĐỂ THEO DÕI & TẠO LUẬT GIỚI HẠN) -->
+<!-- 3. TIẾN TRÌNH CHIẾM NHIỀU TÀI NGUYÊN (ĐỂ THEO DÕI & TẠO LUẬT GIỚI HẠN) -->
 <div class="row mt-2">
     <div class="col-12">
         <div class="card card-outline card-warning">
             <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <h3 class="card-title mb-0">
-                    <i class="bi bi-trophy me-2 text-warning"></i> BXH Tiến trình chiếm dụng tài nguyên
+                    <i class="bi bi-trophy me-2 text-warning"></i> Danh sách tiến trình chiếm dụng tài nguyên
                 </h3>
 
                 <div class="d-flex flex-wrap align-items-center gap-2">
@@ -569,7 +569,7 @@
             }
 
             // =========================================================
-            // PHẦN B: BXH TIẾN TRÌNH CHIẾM DỤNG RAM / CPU
+            // PHẦN B: DS TIẾN TRÌNH CHIẾM DỤNG RAM / CPU
             // =========================================================
             var currentProcesses = [];
             var sortMode = 'ram'; // 'ram' | 'cpu'
@@ -680,7 +680,7 @@
                 tbody.html(html);
             }
 
-            // Sự kiện điều khiển BXH
+            // Sự kiện điều khiển ds
             $('#leaderboardServerSelect').change(function () {
                 loadLeaderboard($(this).val());
             });
@@ -705,7 +705,7 @@
                 loadLeaderboard($('#leaderboardServerSelect').val());
             });
 
-            // Nút "Tiến trình" trên từng card Server -> cuộn xuống BXH và chọn đúng Server đó
+            // Nút "Tiến trình" trên từng card Server -> cuộn xuốn ds và chọn đúng Server đó
             $('.btn-view-node-procs').click(function () {
                 var targetNode = $(this).data('node-id');
                 $('#leaderboardServerSelect').val(targetNode).trigger('change');
@@ -714,7 +714,7 @@
                 }, 300);
             });
 
-            // Tự động chọn Server ONLINE đầu tiên để tải BXH ngay khi mở Dashboard
+            // Tự động chọn Server ONLINE đầu tiên để tải ds ngay khi mở Dashboard
             var firstOnlineOption = $('#leaderboardServerSelect option[data-state="ONLINE"]').first();
             if (firstOnlineOption.length > 0) {
                 $('#leaderboardServerSelect').val(firstOnlineOption.val());
