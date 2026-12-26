@@ -139,7 +139,10 @@ public class ControlPlaneServer
                 command.Timestamp,
                 ProxyConfig.MaxTimestampSkewSeconds))
         {
-            Console.WriteLine("[Control] Tu choi command: Timestamp expired");
+            Console.WriteLine(
+    $"[Control] Tu choi command: Timestamp expired " +
+    $"(goi={command.Timestamp}, proxy={DateTimeOffset.UtcNow.ToUnixTimeSeconds()}, " +
+    $"lech={DateTimeOffset.UtcNow.ToUnixTimeSeconds() - command.Timestamp}s)");
             return Error("Timestamp expired");
         }
 
@@ -173,14 +176,36 @@ public class ControlPlaneServer
                 $"[Control] Policy applied: Port={command.TargetPort}, " +
                 $"Bandwidth={command.MaxBandwidthKbps} Kbps, IP={command.ApplyToIp}");
 
-            _ = TelemetryClient.SendLogAsync(
-                "PolicyApplied",
-                $"Da ap dung gioi han bang thong moi: {command.MaxBandwidthKbps} Kbps");
-
             return new AckResponse
             {
                 status = "ok",
                 message = "Network policy applied"
+            };
+        }
+
+        // Gỡ giới hạn băng thông: MaxBandwidthKbps = 0 => GetEffectiveKbps trả về 0,
+        // Proxy nhả giới hạn ngay (kể cả kết nối đang chạy) nhưng vẫn chuyển tiếp tới TargetPort.
+        if (command.CommandType == "RemoveNetworkPolicy")
+        {
+            lock (Program.PolicyLock)
+            {
+                Program.CurrentPolicy = new NetworkPolicyCommand
+                {
+                    CommandType = "RemoveNetworkPolicy",
+                    TargetPort = (command.TargetPort >= 1 && command.TargetPort <= 65535)
+                        ? command.TargetPort
+                        : Program.CurrentPolicy.TargetPort,
+                    MaxBandwidthKbps = 0,
+                    ApplyToIp = "All"
+                };
+            }
+
+            Console.WriteLine("[Control] Network policy removed (Unlimited bandwidth)");
+
+            return new AckResponse
+            {
+                status = "ok",
+                message = "Network policy removed"
             };
         }
 

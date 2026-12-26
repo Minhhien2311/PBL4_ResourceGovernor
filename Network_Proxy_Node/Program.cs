@@ -14,18 +14,12 @@ class Program
     public static long TotalBytesTransferred = 0;
     public static int ActiveProxyConnections = 0;
 
-    // Dùng bởi TelemetryClient (vòng heartbeat đẩy HTTP cũ, hiện đã tắt)
-    public static long LastBytesSnapshot = 0;
-
     static async Task Main(string[] args)
     {
         Console.WriteLine("Khoi dong Network QoS Proxy (Full Data & Control Plane)...");
         Console.WriteLine(
             $"[Config] NodeId={ProxyConfig.NodeId}, " +
             $"ControlPort={ProxyConfig.ControlPort}, DataPort={ProxyConfig.DataPort}");
-
-        // Không còn Controller: Proxy tự đẩy heartbeat HTTP lên Web Admin (PROXY_HEARTBEAT_URL).
-        new TelemetryClient().StartHeartbeat();
 
         var controlPlane = new ControlPlaneServer();
         var dataPlaneProxy = new PolicyListener(ProxyConfig.DataPort);
