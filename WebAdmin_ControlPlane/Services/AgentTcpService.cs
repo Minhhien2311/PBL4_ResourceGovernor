@@ -191,5 +191,38 @@ namespace WebAdmin_ControlPlane.Services
                 return (false, ex.Message);
             }
         }
+
+        public async Task<(bool success, string message)> RemoveNetworkPolicyAsync(string nodeId, int? targetPort)
+        {
+            if (string.IsNullOrEmpty(nodeId)) return (false, "Chưa chọn Server.");
+
+            using var scope = _scopeFactory.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var config = await db.SystemConfigs.FirstOrDefaultAsync();
+            if (config == null) return (false, "Không tìm thấy cấu hình Controller.");
+
+            try
+            {
+                long timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                var payloadObj = new
+                {
+                    CommandType = "RemoveNetworkPolicy",
+                    NodeId = nodeId,
+                    TargetPort = targetPort ?? 0,
+                    Timestamp = timestamp
+                };
+
+                string payloadString = JsonSerializer.Serialize(payloadObj, new JsonSerializerOptions { WriteIndented = false });
+                string signature = HmacHelper.ComputeHmacSha256(payloadString, config.ControllerToken);
+                var finalPacket = new { Payload = payloadString, Signature = signature };
+
+                string res = await SendTcpToControllerAsync(finalPacket);
+                return (res.Contains("\"ok\""), res);
+            }
+            catch (Exception ex)
+            {
+                return (false, ex.Message);
+            }
+        }
     }
 }

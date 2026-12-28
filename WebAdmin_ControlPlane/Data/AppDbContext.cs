@@ -9,7 +9,7 @@ namespace WebAdmin_ControlPlane.Data
 
         public DbSet<ResourcePolicy> ResourcePolicies { get; set; }
         public DbSet<SystemConfig> SystemConfigs { get; set; }
-
         public DbSet<EventLog> EventLogs { get; set; }
+        public DbSet<AdminUser> AdminUsers { get; set; }
     }
 }
